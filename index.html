@@ -2409,7 +2409,9 @@ const CFG={deer:{S:1.4,wx:.27,cy:1.1,cz:-.05,L0:.95,H0:.46,max:6,amt:[3,4,3],rea
            bear:{S:2,wx:.565,cy:1.05,cz:0,L0:1.45,H0:.72,max:8,amt:[3,4,2],reach:3.9}};
 SFX.carc=v=>{try{noise(.16,'lowpass',650,.5*v);tone(150,65,.12,'triangle',.25*v)}catch(e){}};
 
+window.makeCarcassX=function(e){return makeCarcass(e)};
 function makeCarcass(e){
+ if(window.net&&net.role=='host')net.send({t:'ckill',k:e.bear?'b':e.deer?'d':'w',n:e.nid,x:e.x,z:e.z});
  const kind=e.bear?'bear':e.deer?'deer':'wolf',cfg=CFG[kind];
  const heading=e.m.rotation.y;e.m.rotation.y=0;e.m.updateMatrixWorld(true);
  const bb=new THREE.Box3().setFromObject(e.m),H=bb.max.y-bb.min.y,W=bb.max.x-bb.min.x;
@@ -2570,6 +2572,7 @@ start=function(mode){carcs.forEach(c=>scene.remove(c.root));carcs=[];blood.forEa
 
 /* ================= ОЛЕНИ, КРУПНЫЕ МЕДВЕДИ, ЛОМИК ================= */
 window.deer=[];let deerT=[];
+window.mkDeerX=(x,z)=>mkDeer(x,z);
 function mkDeer(x,z){
  const g=new THREE.Group(),c=M(0x9b6b3f),lt=M(0xd8c3a0),dk=M(0x2a2018),bn=M(0xd8cdb0),wh=M(0xf1ead8);
  const pt=(p,w,h,d,px,py,pz,m,rx,rz)=>{const q=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),m);q.position.set(px,py,pz);q.rotation.x=rx||0;q.rotation.z=rz||0;p.add(q);return q};
@@ -2814,7 +2817,7 @@ setInterval(()=>{if(role()!='host'||!P)return;
 /* клиент: собираем копии существ хоста */
 function recon(k,arr){const list=KIND[k](),seen=new Set();
  for(const r of arr){const n=r[0];seen.add(n);let e=list.find(q=>q.nid===n);
-  if(!e){if(k=='w'){e=mkWolf(r[1],r[2]);wolves.push(e)}else if(k=='b'){e=mkBear(r[1],r[2]);bears.push(e)}else if(k=='d'){e=mkDeer(r[1],r[2]);window.deer.push(e)}else e=mkRaider(r[1],r[2],r[5]);
+  if(!e){if(k=='w'){e=mkWolf(r[1],r[2]);wolves.push(e)}else if(k=='b'){e=mkBear(r[1],r[2]);bears.push(e)}else if(k=='d'){e=mkDeerX(r[1],r[2]);window.deer.push(e)}else e=mkRaider(r[1],r[2],r[5]);
    e.nid=n;e.x=r[1];e.z=r[2];e.m.rotation.y=r[3];e.m.position.set(e.x,terrH(e.x,e.z),e.z)}
   e.tx=r[1];e.tz=r[2];e.ty=r[3];e.hp=r[4];
   if(k=='o'){e.mode=r[5];e.raid=r[6];if(e.bike)e.bike.visible=e.mode=='ride'}}
@@ -2838,7 +2841,6 @@ let fr=0;const wr=a=>{while(a>Math.PI)a-=6.2832;while(a<-Math.PI)a+=6.2832;retur
 const _bAI=bossAI;bossAI=function(b){if(role()=='client')return;netAs(b,()=>_bAI(b))};
 const _bd=bossDie;bossDie=function(b){_bd(b);if(role()=='host')net.send({t:'bdie',i:bosses.indexOf(b),x:b.x,z:b.z,s:P.bc&&P.bc.slots})};
 /* туша у всех */
-const _mc=makeCarcass;makeCarcass=function(e){const r=_mc(e);if(role()=='host')net.send({t:'ckill',k:e.bear?'b':e.deer?'d':'w',n:e.nid,x:e.x,z:e.z});return r};
 /* удары клиента идут хосту */
 const _hX=hurt;hurt=function(e,d){if(role()=='client'&&e){const k=kindOf(e);if(k&&(k=='k'||e.nid!==undefined)){sfx('hit');hitMark();net.send({t:'hitc',k,n:k=='k'?bosses.indexOf(e):e.nid,d});return}}return _hX(e,d)};
 const _ng=window.netGot;
@@ -2847,7 +2849,7 @@ window.netGot=d=>{_ng(d);const r=role();
   if(d.t=='cr'){recon('w',d.w);recon('b',d.b);recon('d',d.d);recon('o',d.o);reconBoss(d.k)}
   else if(d.t=='ckill'){const list=KIND[d.k]();let e=d.n!==undefined?list.find(q=>q.nid===d.n):null;
    if(!e){let bd=4;for(const q of list){const dd=Math.hypot(q.x-d.x,q.z-d.z);if(dd<bd){bd=dd;e=q}}}
-   if(e){const i=list.indexOf(e);if(i>=0)list.splice(i,1);e.hp=0;e.carc=1;e.x=d.x;e.z=d.z;makeCarcass(e)}}
+   if(e){const i=list.indexOf(e);if(i>=0)list.splice(i,1);e.hp=0;e.carc=1;e.x=d.x;e.z=d.z;makeCarcassX(e)}}
   else if(d.t=='bdie'){const b=bosses[d.i];if(b&&!b.dead){b.dead=1;b.m.visible=false;spawnBossCrate(d.x,d.z,d.s)}}
   else if(d.t=='rew'){for(const q in d.d)inv[q]=(inv[q]||0)+d.d[q];say('+ '+Object.entries(d.d).map(([q,v])=>q+' '+v).join(', '));uiKey=''}
  }else if(r=='host'&&d.t=='hitc'){
